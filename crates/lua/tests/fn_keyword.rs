@@ -83,3 +83,75 @@ fn warnings_mark_names_where_they_stand_in_the_original_source() {
 
     assert_eq!(found, [(1, "prnt"), (2, "usr")]);
 }
+
+#[test]
+fn a_choice_without_its_enum_becomes_its_value() {
+    assert_eq!(
+        desugared(
+            "local row = { type = .Text, style = .Italic } -- .Text\nf(.View, row.Text, a or .Center)"
+        ),
+        "local row = { type = \"text\", style = 2 } -- .Text\nf(\"view\", row.Text, a or \"center\")"
+    );
+    assert_eq!(
+        desugared(
+            "local x = on ? .Center : .Start\nmatch x\ncase .Center then f() end\nlocal a = b\n.Text"
+        ),
+        "local x = on ? \"center\" : \"start\"\nmatch x\ncase \"center\" then f() end\nlocal a = b\n.Text"
+    );
+    assert_eq!(
+        desugared("return $\"{f(.Text)}\" .. .5"),
+        "return $\"{f(\"text\")}\" .. .5"
+    );
+}
+
+#[test]
+fn a_choice_that_is_no_choice_says_so() {
+    let first_line = |source: &str| load_error(source).lines().next().unwrap().to_owned();
+    assert_eq!(
+        first_line("local a = 1\nlocal b = .Txet"),
+        "main.lua:2: astral has no choice called '.Txet'; did you mean 'Text'?"
+    );
+    assert_eq!(
+        first_line("local b = .Reply"),
+        "main.lua:1: '.Reply' has several meanings; write astral.NodeKind.Reply or astral.MessageType.Reply"
+    );
+    assert_eq!(
+        load_error("local value = f(.Text) + end\n"),
+        "main.lua:1: unexpected symbol near 'end'\n    1 | local value = f(.Text) + end\n      |                          ^^^ here: unexpected symbol."
+    );
+}
+
+#[test]
+fn a_template_reads_a_choice_in_its_braces() {
+    let mut lua = OwnedLua::new();
+    assert!(lua.load(
+        b"local function f(x) return x end return $\"{f(.Text)}\"",
+        "=main.lua",
+        Mode::Text
+    ));
+}
+
+#[test]
+fn a_mistyped_type_name_is_an_error() {
+    let message = load_error("local fn f(data) if data is tablet then return end end");
+    assert!(message.contains("tablet"), "{message}");
+}
+
+#[test]
+fn asking_for_a_type_gives_what_type_gives() {
+    let mut lua = OwnedLua::new();
+    let source = b"local values = { 1, 1.5, 'a', true, false, {}, print, function() end, coroutine.create(print) }\n\
+        for index = 1, #values + 1 do\n\
+        local v = values[index]\n\
+        assert((v is number) == (type(v) == 'number') and (v is string) == (type(v) == 'string'))\n\
+        assert((v is table) == (type(v) == 'table') and (v is boolean) == (type(v) == 'boolean'))\n\
+        assert((v is nil) == (type(v) == 'nil') and (v is function) == (type(v) == 'function'))\n\
+        assert((v is userdata) == (type(v) == 'userdata'))\n\
+        end";
+    assert!(
+        lua.load(source, "=main.lua", Mode::Text),
+        "{:?}",
+        lua.text(-1)
+    );
+    assert!(lua.pcall(0, 0), "{:?}", lua.text(-1));
+}

@@ -1,6 +1,7 @@
 pub mod analysis;
 pub mod assert_values;
 pub mod cases;
+pub mod choices;
 pub mod consts;
 pub mod costs;
 pub mod diff;
@@ -23,6 +24,7 @@ pub mod repo_sync;
 pub mod safe_navigation;
 pub mod shared_tables;
 pub mod short_fields;
+pub mod shorter;
 pub mod signatures;
 pub mod suggest;
 pub mod syntax;

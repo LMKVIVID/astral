@@ -352,6 +352,24 @@ lua_enums! {
         InvalidField = "invalid_field",
         Undelivered = "undelivered",
     }
+    Route {
+        MessageHistory = "GET /channels/{channel_id}/messages",
+        SendMessage = "POST /channels/{channel_id}/messages",
+        EditMessage = "PATCH /channels/{channel_id}/messages/{message_id}",
+        DeleteMessage = "DELETE /channels/{channel_id}/messages/{message_id}",
+        MarkRead = "POST /channels/{channel_id}/messages/{message_id}/ack",
+        PinnedMessages = "GET /channels/{channel_id}/messages/pins",
+        StartTyping = "POST /channels/{channel_id}/typing",
+        PrepareUploads = "POST /channels/{channel_id}/attachments",
+        CreateThread = "POST /channels/{channel_id}/threads",
+        SearchServer = "GET /guilds/{guild_id}/messages/search",
+        ServerChannels = "GET /guilds/{guild_id}/channels",
+        BanMember = "PUT /guilds/{guild_id}/bans/{user_id}",
+        UserProfile = "GET /users/{user_id}/profile",
+        RunCommand = "POST /interactions",
+        SearchGifs = "GET /gifs/search",
+        TrendingGifs = "GET /gifs/trending",
+    }
     DispatchType {
         Ready = "READY",
         ReadySupplemental = "READY_SUPPLEMENTAL",
@@ -456,4 +474,51 @@ impl TextKind {
             _ => Self::Avatar,
         }
     }
+}
+
+/// The value of a choice that was written without its enum.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    Text(&'static str),
+    Number(i64),
+}
+
+fn choices_named(name: &str) -> impl Iterator<Item = (&'static str, Choice)> {
+    let texts = ALL.iter().flat_map(|(owner, members)| {
+        members
+            .iter()
+            .map(move |(member, value)| (*owner, *member, Choice::Text(value)))
+    });
+    let numbers = ALL_NUMBERS.iter().flat_map(|(owner, members)| {
+        members
+            .iter()
+            .map(move |(member, value)| (*owner, *member, Choice::Number(*value)))
+    });
+
+    texts
+        .chain(numbers)
+        .filter(move |(_, member, _)| *member == name)
+        .map(|(owner, _, value)| (owner, value))
+}
+
+/// What `.Text` stands for, or the enums that disagree about it. No enum has an unknown name.
+pub fn choice(name: &str) -> Result<Choice, Vec<&'static str>> {
+    let mut found = choices_named(name);
+    let first = found.next().ok_or_else(Vec::new)?.1;
+
+    if found.all(|(_, value)| value == first) {
+        Ok(first)
+    } else {
+        Err(choices_named(name).map(|(owner, _)| owner).collect())
+    }
+}
+
+/// Every name a choice can have.
+pub fn choice_names() -> impl Iterator<Item = &'static str> {
+    let texts = ALL.iter().flat_map(|(_, members)| members.iter());
+    let numbers = ALL_NUMBERS.iter().flat_map(|(_, members)| members.iter());
+
+    texts
+        .map(|(member, _)| *member)
+        .chain(numbers.map(|(member, _)| *member))
 }

@@ -81,6 +81,8 @@ local function lru(capacity)
 	return cache
 end
 
+local additions = { discord = true, settings = true, events = true }
+
 local function current(namespace)
 	return setmetatable({}, {
 		__index = function(_, name)
@@ -95,9 +97,11 @@ local function prelude_host(load_prelude)
 	return function()
 		if not host then
 			host = {
-				settings = {},
+				settings = current("settings"),
 				ui = {},
-				discord = {},
+				discord = current("discord"),
+				i18n = current("i18n"),
+				events = current("events"),
 				enums = astral.enums,
 				time = current("time"),
 				log = function(...)
@@ -116,6 +120,13 @@ local function from_prelude(host, namespace, name)
 	end
 end
 
+local function listed_setting(host)
+	return function(key)
+		host().on_setting(key, astral.settings.get(key))
+		return host().settings.list(key)
+	end
+end
+
 return function(text, load_prelude)
 	local host = load_prelude and prelude_host(load_prelude)
 	local utilities = {
@@ -125,12 +136,21 @@ return function(text, load_prelude)
 			read = from_prelude(host, "names", "read"),
 			kind = from_prelude(host, "names", "kind"),
 		},
+		discord = host and {
+			mentions_me = from_prelude(host, "discord", "mentions_me"),
+			readable = from_prelude(host, "discord", "readable"),
+		},
+		settings = host and { list = listed_setting(host) },
+		events = host and { gateway = from_prelude(host, "events", "gateway") },
 		text = text or code_point_text,
 	}
 
 	return function(value)
 		for name, members in pairs(utilities) do
 			local present = rawget(value, name)
+			if present == nil and additions[name] and getmetatable(value) then
+				present = value[name]
+			end
 			if present == nil then
 				rawset(value, name, members)
 			elseif type(present) == "table" then
