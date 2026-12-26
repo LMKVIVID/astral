@@ -2,7 +2,7 @@
 dictionary = "993d08498c96e9128e9afc52a18f6895a23937f190317ef1b55caed5d6d595cb"
 version = "0.79.0"
 published = "0.79.0"
-sequence = 179
+sequence = 180
 
 [astral.languages]
 de = "903f5ac5e31de0e221aaf0869dc202f10167a01e456782336b9b7abbe0077b4b"
@@ -590,7 +590,7 @@ permissions = [
 ]
 base = "plugins/astral.local-notifications/"
 added = 1795584554
-updated = 1798321564
+updated = 1798327178
 
 [[plugins.authors]]
 name = "adrian"
@@ -965,7 +965,7 @@ permissions = [
 ]
 base = "plugins/astral.message-logger/"
 added = 1795582586
-updated = 1798321564
+updated = 1798327178
 
 [[plugins.authors]]
 name = "adrian"
@@ -1280,7 +1280,7 @@ icon = "ArrowAngleLeftUpIcon"
 permissions = ["net.discord", "discord.messages", "ui.patch"]
 base = "plugins/astral.no-reply-mention/"
 added = 1795581678
-updated = 1798092226
+updated = 1798327178
 
 [[plugins.authors]]
 name = "adrian"
