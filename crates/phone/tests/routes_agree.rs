@@ -4,15 +4,15 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use astral_core::app;
 use astral_phone::{Route, SCREENS, Setup, Simulator};
 use serde_json::{Value, json};
 
 const SHOWN: usize = 600;
 const EVERY: usize = 8;
-const MOST_TICKS: usize = 10;
+const MOST_TICKS: usize = 200;
 const STILL_TICKS: usize = 4;
 const BETWEEN_TICKS: std::time::Duration = std::time::Duration::from_millis(30);
-const PATIENCE: usize = 5;
 const NOW_MS: f64 = 1_798_300_000_000.0;
 const RECORDINGS: [&str; 10] = [
     "flow", "session", "pages", "tour", "voice", "emoji", "menus", "rooms", "sheets", "social",
@@ -91,6 +91,23 @@ fn looks(tree: &Value) -> Value {
     })
 }
 
+fn ids(trees: &[Value]) -> String {
+    let mut found = Vec::new();
+    let mut open: Vec<&Value> = trees.iter().rev().collect();
+
+    while let Some(tree) = open.pop() {
+        for name in ["accessibilityId", "text", "accessibilityLabel"] {
+            if let Some(value) = tree["props"].get(name).filter(|value| !value.is_null()) {
+                found.push(value.to_string());
+            }
+        }
+
+        open.extend(tree["children"].as_array().into_iter().flatten().rev());
+    }
+
+    found.join(" ")
+}
+
 fn difference(left: &Value, right: &Value, path: &str) -> Option<String> {
     if left["kind"] != right["kind"] {
         return Some(format!("{path}: {} is not {}", left["kind"], right["kind"]));
@@ -116,13 +133,17 @@ fn difference(left: &Value, right: &Value, path: &str) -> Option<String> {
     }
 
     let children = |tree: &Value| tree["children"].as_array().cloned().unwrap_or_default();
+    let name = left["props"]["accessibilityId"].to_string();
     let (left, right) = (children(left), children(right));
 
     if left.len() != right.len() {
         return Some(format!(
-            "{path}: {} children, not {}",
+            "{path} ({}): {} children, not {}: {} / {}",
+            name,
             left.len(),
-            right.len()
+            right.len(),
+            ids(&left),
+            ids(&right)
         ));
     }
 
@@ -136,7 +157,8 @@ fn seen(simulator: &mut Simulator) -> Value {
     looks(&simulator.phone().tree().unwrap_or_default())
 }
 
-/// The screen once it stops changing. The emoji picker, for one, fills in a few rows at a time.
+/// The screen once it stops changing. The emoji picker, for one, fills in a few rows at a time, and addons add
+/// their labels from another thread.
 fn settled(simulator: &mut Simulator) -> Value {
     let mut before = Value::Null;
     let mut still = 0;
@@ -144,7 +166,8 @@ fn settled(simulator: &mut Simulator) -> Value {
     for _ in 0..MOST_TICKS {
         simulator.tick(NOW_MS);
         let now = seen(simulator);
-        still = if now == before { still + 1 } else { 0 };
+        let is_done = now == before && !app::decorations_pending();
+        still = if is_done { still + 1 } else { 0 };
         before = now;
 
         if still == STILL_TICKS {
@@ -157,20 +180,19 @@ fn settled(simulator: &mut Simulator) -> Value {
     before
 }
 
-/// Whether the redrawn screen comes to look like the one reached before. Addons draw their parts from other
-/// threads, which on a busy computer can take longer than a screen seems to stand still.
-fn comes_to_differ(simulator: &mut Simulator, reached: &Value) -> Option<String> {
-    let mut found = None;
+/// How a screen reached this way differs from the same one drawn again, if both opened.
+fn differs(simulator: &mut Simulator, through: Route, screen: &str) -> Option<Option<String>> {
+    simulator.phone().draw_through(through);
 
-    for _ in 0..PATIENCE {
-        found = difference(reached, &settled(simulator), "");
-
-        if found.is_none() {
-            break;
-        }
+    if !simulator.visit(screen) {
+        return None;
     }
 
-    found
+    let reached = settled(simulator);
+    simulator.phone().draw_through(Route::Discord);
+    simulator.phone().draw_again();
+
+    Some(difference(&reached, &settled(simulator), ""))
 }
 
 fn compare(name: &str, visits: impl Iterator<Item = (Route, &'static str)>) {
@@ -181,18 +203,12 @@ fn compare(name: &str, visits: impl Iterator<Item = (Route, &'static str)>) {
     let mut compared = 0;
 
     for (through, screen) in visits {
-        simulator.phone().draw_through(through);
-
-        if !simulator.visit(screen) {
+        let Some(found) = differs(&mut simulator, through, screen) else {
             continue;
-        }
-
-        let reached = settled(&mut simulator);
-        simulator.phone().draw_through(Route::Discord);
-        simulator.phone().draw_again();
+        };
         compared += 1;
 
-        if let Some(found) = comes_to_differ(&mut simulator, &reached) {
+        if let Some(found) = found {
             let found: String = found.chars().take(SHOWN).collect();
             wrong.push(format!("{screen} through {through:?}: {found}"));
         }
