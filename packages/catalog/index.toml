@@ -2,7 +2,7 @@
 dictionary = "993d08498c96e9128e9afc52a18f6895a23937f190317ef1b55caed5d6d595cb"
 version = "0.73.0"
 published = "0.73.0"
-sequence = 138
+sequence = 139
 
 [astral.languages]
 de = "903f5ac5e31de0e221aaf0869dc202f10167a01e456782336b9b7abbe0077b4b"
@@ -572,7 +572,7 @@ permissions = [
 ]
 base = "plugins/astral.local-notifications/"
 added = 1795584554
-updated = 1798203817
+updated = 1798287335
 
 [[plugins.authors]]
 name = "adrian"
@@ -639,7 +639,7 @@ permissions = [
 ]
 base = "plugins/astral.preview-message/"
 added = 1795583376
-updated = 1798208004
+updated = 1798287335
 
 [[plugins.authors]]
 name = "adrian"
@@ -716,7 +716,7 @@ permissions = [
 ]
 base = "plugins/astral.message-link-embeds/"
 added = 1795583376
-updated = 1798208004
+updated = 1798287335
 
 [[plugins.authors]]
 name = "adrian"
@@ -1743,7 +1743,7 @@ icon = "UserCircleIcon"
 permissions = ["discord.messages", "discord.guilds"]
 base = "plugins/astral.mention-avatars/"
 added = 1795384271
-updated = 1798200774
+updated = 1798287335
 
 [[plugins.authors]]
 name = "adrian"
@@ -2453,7 +2453,7 @@ permissions = [
 ]
 base = "plugins/astral.voice-message-tools/"
 added = 1796210861
-updated = 1798204580
+updated = 1798287335
 
 [[plugins.authors]]
 name = "adrian"
