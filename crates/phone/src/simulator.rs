@@ -16,6 +16,7 @@ use astral_core::app::{self, exchange};
 use astral_core::lua::host::http::{HttpRequest, HttpResponse};
 use astral_core::lua::plugins::storage::Storage;
 use astral_core::wire::ids::wire_set_current_channel;
+use astral_core::wire::refresh_scope;
 use astral_guest::Payload;
 
 use astral_mirror::{
@@ -36,7 +37,7 @@ use crate::device::App;
 use crate::dress;
 use crate::journal::{Cause, Journal};
 use crate::laid_over::{is_laid_over, lay_over, on_sheet, recorded_id};
-use crate::library::Library;
+use crate::library::{Library, Reword};
 use crate::pages::{self, CLEAR, Confirm, Errand, Field, MenuRow, STATUS, errand};
 use crate::photos::{self, Photos};
 use crate::picking::{Picking, ROWS_AT_ONCE, gif_embed, standard_stickers};
@@ -729,6 +730,7 @@ impl Simulator {
 
     pub fn keep_journal(&mut self, on: bool) {
         self.journal.record(on);
+        refresh_scope::record(on);
     }
 
     pub fn why(&self, node: i64) -> Why {
@@ -779,6 +781,11 @@ impl Simulator {
 
     pub fn now_ms(&self) -> f64 {
         self.now_ms
+    }
+
+    /// Changes Discord's texts on every screen added after this, as a phone in another language would.
+    pub fn reword(&mut self, reword: Reword) {
+        self.library.reword = Some(reword);
     }
 
     pub fn add_screen(&mut self, name: &str, bytes: &[u8]) -> Result<usize, String> {
@@ -4116,6 +4123,7 @@ impl Simulator {
                 .map(|request| json!({ "kind": "unsupported", "name": request })),
         );
         self.journal.tell(&self.effects);
+        self.journal.refreshed(refresh_scope::take_asked());
 
         if self.journal.shot_due_in(now_ms) == Some(0.0) {
             self.shoot();
