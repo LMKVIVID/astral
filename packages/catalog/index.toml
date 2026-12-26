@@ -2,7 +2,7 @@
 dictionary = "993d08498c96e9128e9afc52a18f6895a23937f190317ef1b55caed5d6d595cb"
 version = "0.74.0"
 published = "0.74.0"
-sequence = 147
+sequence = 148
 
 [astral.languages]
 de = "903f5ac5e31de0e221aaf0869dc202f10167a01e456782336b9b7abbe0077b4b"
@@ -63,7 +63,7 @@ permissions = [
 ]
 base = "plugins/astral.sticker-preview/"
 added = 1795595354
-updated = 1798106197
+updated = 1798292407
 
 [[plugins.authors]]
 name = "adrian"
@@ -529,7 +529,7 @@ permissions = [
 ]
 base = "plugins/astral.dictionary/"
 added = 1796473088
-updated = 1798208023
+updated = 1798292407
 
 [[plugins.authors]]
 name = "adrian"
@@ -956,7 +956,7 @@ permissions = [
 ]
 base = "plugins/astral.message-logger/"
 added = 1795582586
-updated = 1798208004
+updated = 1798292407
 
 [[plugins.authors]]
 name = "adrian"
@@ -1388,7 +1388,7 @@ icon = "TextIcon"
 permissions = ["discord.messages.send", "storage", "ui.clipboard", "ui.dialogs", "ui.toasts"]
 base = "plugins/astral.text-replace/"
 added = 1795448401
-updated = 1798185026
+updated = 1798292407
 
 [[plugins.authors]]
 name = "adrian"
@@ -2001,7 +2001,7 @@ icon = "KeyboardIcon"
 permissions = ["commands", "storage", "ui.dialogs", "ui.toasts", "files.read"]
 base = "plugins/astral.custom-commands/"
 added = 1795784920
-updated = 1798185026
+updated = 1798292407
 
 [[plugins.authors]]
 name = "adrian"
@@ -2590,7 +2590,7 @@ icon = "GifIcon"
 permissions = ["discord.api", "storage", "ui.dialogs", "ui.insert", "ui.navigate", "ui.toasts"]
 base = "plugins/astral.gif-collections/"
 added = 1796213705
-updated = 1798208875
+updated = 1798292407
 
 [[plugins.authors]]
 name = "adrian"
