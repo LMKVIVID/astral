@@ -7905,6 +7905,59 @@ fn plugin_secrets(work: &Path) {
         vault.lock().unwrap().keys().cloned().collect::<Vec<_>>(),
         vec!["astral.secrets-keeper/kept".to_owned()]
     );
+    a_restored_backup_asks_for_the_secret_again(&root, &vault);
+}
+
+fn a_restored_backup_asks_for_the_secret_again(
+    root: &Path,
+    vault: &Arc<Mutex<std::collections::BTreeMap<String, String>>>,
+) {
+    let keeper = "astral.secrets-keeper";
+    let lost = || {
+        lua_host::plugins_json()
+            .as_array()
+            .and_then(|plugins| plugins.iter().find(|plugin| plugin["id"] == keeper))
+            .is_some_and(|plugin| plugin["lostSecrets"] == true)
+    };
+    let writes = vault.clone();
+    on("writeSecret", move |arguments| {
+        writes
+            .lock()
+            .unwrap()
+            .insert(text_at(arguments, 0), text_at(arguments, 1));
+        json!(true)
+    });
+    let reads = vault.clone();
+    on("readSecret", move |arguments| {
+        reads
+            .lock()
+            .unwrap()
+            .get(&text_at(arguments, 0))
+            .map_or(Value::Null, |value| json!(value))
+    });
+    let toasts = Arc::new(Mutex::new(0));
+    let shown = toasts.clone();
+    on("showToast", move |_| {
+        *shown.lock().unwrap() += 1;
+        json!(true)
+    });
+    vault.lock().unwrap().clear();
+    start_host(root, developer_settings(root), None);
+    assert!(!lost());
+
+    for _ in 0..2 {
+        assert_eq!(
+            eval(keeper, "return tostring(astral.secrets.get('kept'))"),
+            "nil"
+        );
+    }
+
+    eval(keeper, "return tostring(astral.secrets.get('never'))");
+    assert!(lost());
+    assert_eq!(*toasts.lock().unwrap(), 1);
+    eval(keeper, "return tostring(astral.secrets.set('kept', 'w'))");
+    assert!(!lost());
+    stop_host();
 }
 
 fn plugin_conflicts(work: &Path) {
