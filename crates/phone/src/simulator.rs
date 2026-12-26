@@ -154,6 +154,9 @@ pub struct Setup {
     /// The connection from the first moment on.
     #[serde(default)]
     pub network: Network,
+    /// Whether the page runs `astral.worker` jobs in an engine of their own.
+    #[serde(default)]
+    pub jobs_elsewhere: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -950,6 +953,7 @@ impl Simulator {
             read_to: self.reading.read_to.clone(),
             is_away: self.reading.is_away,
             is_past_new: self.reading.is_past_new,
+            in_view: self.reading.in_view.clone(),
             suggested: suggest::suggested(&self.draft, snapshot, &self.commands),
             picker: self
                 .is_picking()
@@ -1621,6 +1625,12 @@ impl Simulator {
             .and_then(|messages| messages.values().next_back())
             .and_then(|message| message["id"].as_str())
             .map(str::to_owned);
+
+        if self.reading.show_newest() {
+            self.draw();
+            self.keep_frame();
+        }
+
         self.effects
             .extend(latest.map(|message| json!({ "kind": "reveal", "message": message })));
     }
@@ -2475,10 +2485,7 @@ impl Simulator {
             }
             Act::Control(message, control) => self.press_control(&message, &control),
             Act::Dismiss(message) => self.dismiss_whisper(&message),
-            Act::Reveal(message) => {
-                self.effects
-                    .push(json!({ "kind": "reveal", "message": message }));
-            }
+            Act::Reveal(message) => self.reveal(&message),
             Act::OpenThread(thread) => self.open_thread(&thread, node),
             Act::Destination(destination) => {
                 let picked = &mut self.forwarding.picked;
@@ -3736,6 +3743,7 @@ impl Simulator {
         if is_sent {
             self.draft.clear();
             self.replying = None;
+            self.reading.show_newest();
             self.effects
                 .push(json!({ "kind": "composer", "text": "", "sent": true }));
         }
@@ -4087,8 +4095,7 @@ impl Simulator {
                 self.open_channel(&channel, &effect);
 
                 if let Some(message) = message {
-                    self.effects
-                        .push(json!({ "kind": "reveal", "message": message }));
+                    self.reveal(&message);
                 }
             }
             _ => self.effects.push(effect),
