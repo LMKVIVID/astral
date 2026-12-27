@@ -429,3 +429,15 @@ description = "Discord를 중세 필사본처럼 꾸며요. 양피지와 잉크,
 ["save-point"]
 name = "세이브 포인트"
 description = "8비트 휴대용 게임기 속 Discord처럼 꾸며요. 네 가지 녹색 음영, 픽셀 아이콘과 이모지, 투박한 픽셀 글꼴, 메시지 알림용 레벨 업 징글, 전화가 울릴 때 펼쳐지는 보스전이 포함돼요."
+
+["aurora-veil"]
+name = "오로라 베일"
+description = "현재 테마 색상을 따라 채팅 뒤에서 부드럽게 흔들리는 오로라 빛 커튼 셰이더예요."
+
+["deep-tide"]
+name = "깊은 물결"
+description = "채팅 뒤에서 깊은 물결 사이로 일렁이는 빛을 표현한 셰이더예요."
+
+["ember-drift"]
+name = "잔불 흐름"
+description = "채팅 뒤에서 천천히 떠오르는 은은한 불꽃 입자 셰이더예요."
