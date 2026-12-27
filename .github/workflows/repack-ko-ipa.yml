@@ -1,0 +1,98 @@
+name: Repack Korean test IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      deb_run_id:
+        description: Actions run ID that produced astral-deb
+        type: string
+        default: "52091097333"
+      base_tag:
+        description: Official astral-app/astral release tag to use as base IPA
+        type: string
+        default: "v0.81.0"
+      release_tag:
+        description: Tag to create on this fork for direct IPA download
+        type: string
+        default: "v0.81.0-ko-test"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  repack:
+    name: Swap astral.dylib into base IPA and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download astral-deb and official base IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEB_RUN_ID: ${{ inputs.deb_run_id }}
+          BASE_TAG: ${{ inputs.base_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/deb work/base work/extract
+          gh run download "$DEB_RUN_ID" -R "$GITHUB_REPOSITORY" -n astral-deb -D work/deb
+          gh release download "$BASE_TAG" -R astral-app/astral -p "astral-*.ipa" --skip-existing -D work/base
+          ls -lh work/deb work/base
+
+      - name: Replace Payload/Discord.app/Frameworks/astral.dylib
+        env:
+          BASE_TAG: ${{ inputs.base_tag }}
+        run: |
+          set -euo pipefail
+          DEB=$(find work/deb -name '*_iphoneos-arm64.deb' | head -n 1)
+          BASE_IPA="work/base/astral-${BASE_TAG#v}.ipa"
+          OUT_IPA="work/astral-${BASE_TAG#v}-korean.ipa"
+          dpkg-deb -x "$DEB" work/extract
+          NEW_DYLIB=$(find work/extract -name 'astral.dylib' | head -n 1)
+          python3 - "$BASE_IPA" "$OUT_IPA" "$NEW_DYLIB" <<'PY'
+          import sys, zipfile
+          src_ipa, dst_ipa, new_dylib = sys.argv[1:4]
+          target = "Payload/Discord.app/Frameworks/astral.dylib"
+          with open(new_dylib, "rb") as f:
+              data = f.read()
+          with zipfile.ZipFile(src_ipa, "r") as zin, zipfile.ZipFile(dst_ipa, "w", allowZip64=True) as zout:
+              replaced = False
+              for info in zin.infolist():
+                  if info.filename == target:
+                      ni = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+                      ni.compress_type = info.compress_type
+                      ni.external_attr = info.external_attr
+                      ni.create_system = info.create_system
+                      zout.writestr(ni, data)
+                      replaced = True
+                  else:
+                      zout.writestr(info, zin.read(info.filename))
+              assert replaced, f"{target} not found in {src_ipa}"
+          PY
+          unzip -t "$OUT_IPA" | tail -n 2
+          echo "OUT_IPA=$OUT_IPA" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: astral-korean-ipa
+          path: ${{ env.OUT_IPA }}
+          retention-days: 14
+
+      - name: Publish pre-release for direct iPhone download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          BASE_TAG: ${{ inputs.base_tag }}
+          DEB_RUN_ID: ${{ inputs.deb_run_id }}
+        run: |
+          set -euo pipefail
+          gh release delete "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$RELEASE_TAG" "$OUT_IPA" \
+            -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_REF_NAME" \
+            --prerelease \
+            --title "astral ${BASE_TAG#v} Korean Test Build" \
+            --notes "Feather로 바로 설치 가능한 테스트용 IPA입니다.
+
+          - 기반: \`astral-app/astral\` ${BASE_TAG}
+          - 교체 파일: \`Payload/Discord.app/Frameworks/astral.dylib\` (Actions run \`${DEB_RUN_ID}\`의 \`astral-deb\`)
+          - 포함: 애드온 카탈로그 111개 전체 한국어 이름/설명 내장 fallback"
