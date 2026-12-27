@@ -1,6 +1,11 @@
 name: Repack Korean test IPA
 
 on:
+  push:
+    branches:
+      - ipa-build-lowercase-2026-12-27
+    paths:
+      - .github/workflows/repack-ko-ipa.yml
   workflow_dispatch:
     inputs:
       deb_run_id:
@@ -16,6 +21,11 @@ on:
         type: string
         default: "v0.81.0-ko-test"
 
+env:
+  DEFAULT_DEB_RUN_ID: "52091097333"
+  DEFAULT_BASE_TAG: "v0.81.0"
+  DEFAULT_RELEASE_TAG: "v0.81.0-ko-test"
+
 permissions:
   actions: read
   contents: write
@@ -28,8 +38,8 @@ jobs:
       - name: Download astral-deb and official base IPA
         env:
           GH_TOKEN: ${{ github.token }}
-          DEB_RUN_ID: ${{ inputs.deb_run_id }}
-          BASE_TAG: ${{ inputs.base_tag }}
+          DEB_RUN_ID: ${{ inputs.deb_run_id || env.DEFAULT_DEB_RUN_ID }}
+          BASE_TAG: ${{ inputs.base_tag || env.DEFAULT_BASE_TAG }}
         run: |
           set -euo pipefail
           mkdir -p work/deb work/base work/extract
@@ -39,7 +49,7 @@ jobs:
 
       - name: Replace Payload/Discord.app/Frameworks/astral.dylib
         env:
-          BASE_TAG: ${{ inputs.base_tag }}
+          BASE_TAG: ${{ inputs.base_tag || env.DEFAULT_BASE_TAG }}
         run: |
           set -euo pipefail
           DEB=$(find work/deb -name '*_iphoneos-arm64.deb' | head -n 1)
@@ -80,9 +90,9 @@ jobs:
       - name: Publish pre-release for direct iPhone download
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          BASE_TAG: ${{ inputs.base_tag }}
-          DEB_RUN_ID: ${{ inputs.deb_run_id }}
+          RELEASE_TAG: ${{ inputs.release_tag || env.DEFAULT_RELEASE_TAG }}
+          BASE_TAG: ${{ inputs.base_tag || env.DEFAULT_BASE_TAG }}
+          DEB_RUN_ID: ${{ inputs.deb_run_id || env.DEFAULT_DEB_RUN_ID }}
         run: |
           set -euo pipefail
           gh release delete "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
