@@ -218,6 +218,40 @@ impl Update {
     }
 }
 
+static BUNDLED_KO: std::sync::OnceLock<BTreeMap<String, Texts>> = std::sync::OnceLock::new();
+
+#[optimize(size)]
+fn bundled_ko(id: &str) -> Option<&'static Texts> {
+    if !chosen_locale().starts_with("ko") {
+        return None;
+    }
+
+    BUNDLED_KO
+        .get_or_init(|| {
+            let Some(parsed) = toml_json::parse(include_str!(
+                "../../../../packages/catalog/languages/ko.toml"
+            )) else {
+                return BTreeMap::new();
+            };
+
+            parsed
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(id, entry)| {
+                    (
+                        id.clone(),
+                        Texts {
+                            name: shortened(entry, "name", NAME_LIMIT),
+                            description: shortened(entry, "description", DESCRIPTION_LIMIT),
+                        },
+                    )
+                })
+                .collect()
+        })
+        .get(id)
+}
+
 #[optimize(size)]
 fn translated(entry: &Value, field: impl Fn(&Texts) -> &str) -> Option<String> {
     let id = entry["id"].as_str()?;
@@ -230,6 +264,8 @@ fn translated(entry: &Value, field: impl Fn(&Texts) -> &str) -> Option<String> {
             .map(|texts| field(texts).to_owned())
     })
     .flatten()
+    .filter(|text| !text.is_empty())
+    .or_else(|| bundled_ko(id).map(|texts| field(texts).to_owned()))
     .filter(|text| !text.is_empty())
 }
 

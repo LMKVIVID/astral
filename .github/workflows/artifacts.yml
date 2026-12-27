@@ -141,6 +141,8 @@ jobs:
             run: astral build-deb --suffix "${PACKAGE_SUFFIX}"
 
           - name: Download Discord for iOS
+            id: discord
+            continue-on-error: true
             timeout-minutes: 42
             uses: castdrian/dkrypt@90e77358afff7fc913376dd732d30b222f922e0d
             with:
@@ -166,6 +168,7 @@ jobs:
           retention-days: ${{ env.RETENTION_DAYS }}
 
       - name: Inject astral
+        if: hashFiles('discord.ipa') != ''
         env:
           BUILD_SUFFIX: ${{ inputs.build_suffix }}
         run: |
@@ -173,7 +176,7 @@ jobs:
           deb=$(find apps/ios/packages -name '*_iphoneos-arm64.deb' | head -1)
           astral build-ipa --ipa discord.ipa --deb "$deb" --output astral.ipa --slim-output astral-slim.ipa --packed-from earlier.ipa --build-suffix "$BUILD_SUFFIX"
 
-      - if: inputs.release == ''
+      - if: inputs.release == '' && hashFiles('astral.ipa') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: astral-ipa
